@@ -11,8 +11,9 @@ Each run, after the stock close:
      then crypto buys, then ETF buys. ETF market orders queue for the next open; crypto fills now;
   4. writes a log to research/r4/paper/<date>.json and appends research/r4/paper/equity.csv.
 
-Keys are never printed or logged. "--keys proxy" sends placeholders that the cloud environment's
-network proxy replaces with the stored keys; "auto" reads environment variables or alpaca_keys.txt.
+Keys are never printed or logged. "--keys proxy" (cloud): the key ID comes from the APCA_API_KEY_ID
+environment variable and the network proxy adds the stored secret key; "auto" reads environment
+variables or alpaca_keys.txt.
 The account must be used only by this fund: the runner treats every position in it as its own.
 """
 from __future__ import annotations
@@ -89,7 +90,8 @@ class Alpaca:
 def load_keys(mode: str = "auto", root: Path = Path(".")) -> tuple[str, str]:
     """Return (key_id, secret). Never print the result."""
     if mode == "proxy":
-        return "set-by-proxy", "set-by-proxy"
+        # The cloud proxy adds the secret header; the key ID (not secret) comes from an environment variable.
+        return os.environ.get("APCA_API_KEY_ID", "set-by-proxy").strip(), "set-by-proxy"
     env_id = os.environ.get("APCA_API_KEY_ID") or os.environ.get("ALPACA_KEY_ID") or os.environ.get("ALPACA_API_KEY")
     env_sec = os.environ.get("APCA_API_SECRET_KEY") or os.environ.get("ALPACA_SECRET_KEY") or os.environ.get("ALPACA_API_SECRET")
     if mode == "auto" and env_id and env_sec:

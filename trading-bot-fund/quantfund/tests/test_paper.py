@@ -105,3 +105,12 @@ def test_kill_switch_blocks_orders(tmp_path, market):
     api = FakeAlpaca(equity=70_000.0, history={"equity": [100_000.0, 85_000.0, 70_000.0]})
     log = run(api, "F3", tmp_path, cache="unused", data=d, native=native)
     assert log["kill_switch"] and api.sent == [] and log["orders_planned"] == []
+
+
+def test_proxy_mode_reads_key_id_only(monkeypatch):
+    from quantfund.paper import load_keys
+
+    monkeypatch.setenv("APCA_API_KEY_ID", " PKTEST123 ")
+    assert load_keys("proxy") == ("PKTEST123", "set-by-proxy")  # the secret never comes from the environment
+    monkeypatch.delenv("APCA_API_KEY_ID")
+    assert load_keys("proxy") == ("set-by-proxy", "set-by-proxy")
