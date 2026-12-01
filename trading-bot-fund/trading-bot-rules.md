@@ -1,10 +1,15 @@
 # Trading bot: rules and status
 
-Status (Dec 1, 2026): Round 4 is done. The best version, **F3**, passed all five main tests on history: it grew about as fast as SPY (+0.9 pts/yr) with less than half SPY's worst drop (-25.9% vs -55.2%). History is only a screen, because three of Round 4's design choices used Round 3's results. The real exam is paper trading. The bot itself is still v1.1; the quant-fund layer sits beside it and sends no orders yet.
+Status (Dec 1, 2026): **F3 is paper trading.** It runs on a dedicated Alpaca paper account ($10,000 start) from the cloud, every weekday at 4:40 pm New York time (Routine "F3 paper trader — daily run", firing into the cloud session "F3 paper trader (daily runner)"). The first orders were placed after the Nov 30 close: 9 SPY, 220 UUP, 7 VNQ, no crypto (crypto trend negative). Each day's log goes to `research/r4/paper/` on the `claude/read-md-perform-task-cn3u8c` branch of the Vibe-Trading fork. Round 4's history is only a screen; this paper run is the real exam. The kill switch is at -25.9% from the account's high. The bot itself (v1.1, laptop) is unchanged.
 
-Waiting on Anthony:
-1. Copy `quant-fund-round4.zip` into the bot folder (replace files if asked).
-2. Start paper trading F3. This needs the bot's Alpaca paper code wired to the F3 target book. Best done in a Local Claude Code session on the bot folder; the handoff prompt is at the end of this file. Until then, `run_round4_today.bat` prints the target book.
+How it's wired:
+- **Keys:** the Alpaca paper Secret Key is a network secret on the "tonys cloud" environment, which sessions can't read. The Key ID is the environment variable `APCA_API_KEY_ID`.
+- **Network:** the environment allows only `query1.finance.yahoo.com` and `paper-api.alpaca.markets`.
+- **Leverage:** paper leverage uses the paper account's margin, which may not charge the interest a real account would. When paper results are compared with the backtest, subtract the modeled borrowing cost (T-bill + 1.3% on the borrowed part).
+
+Waiting on Anthony / next checks:
+1. Nothing needed day to day. Glance at the runner session now and then; any KILL SWITCH or ERROR is on the first line of its daily reply.
+2. Monthly: compare paper results with a simulation of F3 over the same days (should track within about 1 point a quarter).
 3. Optional: find the Alpaca stock data so the stock-momentum version (F9) can run.
 4. Still open from before: the stocks-in-play tick-data test, installing v1.2, and `idle_cash: tbills` for swing.
 
