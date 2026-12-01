@@ -7,9 +7,13 @@ How it's wired:
 - **Network:** the environment allows only `query1.finance.yahoo.com` and `paper-api.alpaca.markets`.
 - **Leverage:** paper leverage uses the paper account's margin, which may not charge the interest a real account would. When paper results are compared with the backtest, subtract the modeled borrowing cost (T-bill + 1.3% on the borrowed part).
 
+Forward test (rules fixed Dec 1, 2026, before any forward data: `research/r4/FORWARD_PLAN.md`):
+- **Monthly review:** on the 1st of each month at 6:10 pm New York time, Routine "F3 monthly forward review" compares F3 paper with F3 simulated over the same days. It flags a tracking gap wider than 1 point per quarter (minimum 0.5). It also scores F3, the **F3-NT shadow** (F3 without the ETF trend sleeve, simulated only, no orders) and SPY from Dec 1, 2026 onward. Reports go to `research/r4/paper/review_<date>.md`.
+- **Count:** F3-NT is version 247.
+- **Decisions:** setup check at 3 months (early March 2027). At 12 months (early December 2027), check the goal on forward data, and decide F3 vs F3-NT: F3-NT replaces F3 only if it's ahead by at least 1 point with no deeper worst drop.
+
 Waiting on Anthony / next checks:
-1. Nothing needed day to day. Glance at the runner session now and then; any KILL SWITCH or ERROR is on the first line of its daily reply.
-2. Monthly: compare paper results with a simulation of F3 over the same days (should track within about 1 point a quarter).
+1. Nothing needed day to day. Glance at the runner session now and then; any KILL SWITCH, ERROR or TRACKING GAP is on the first line of its reply.
 3. Optional: find the Alpaca stock data so the stock-momentum version (F9) can run.
 4. Still open from before: the stocks-in-play tick-data test, installing v1.2, and `idle_cash: tbills` for swing.
 
