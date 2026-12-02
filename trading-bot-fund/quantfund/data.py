@@ -101,14 +101,35 @@ def _ns(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def last_finished_session(now: pd.Timestamp | None = None) -> pd.Timestamp:
+    """The most recent weekday whose US close (16:15 ET, matching drop_unfinished_bar) has passed.
+
+    Holidays are not known here; on a holiday the cache simply looks stale and is re-downloaded.
+    """
+    now = now if now is not None else pd.Timestamp.now(tz="America/New_York")
+    day = now.tz_localize(None).normalize() if now.tzinfo else now.normalize()
+    if now.hour * 60 + now.minute < 16 * 60 + 15:
+        day -= pd.Timedelta(days=1)
+    while day.weekday() >= 5:
+        day -= pd.Timedelta(days=1)
+    return day
+
+
 def fetch_yahoo(sym: str, start: str, end: str | None, cache_dir: Path, offline: bool = False) -> pd.DataFrame:
-    """One ticker's daily bars, from the cache when it is fresh enough, otherwise from Yahoo."""
+    """One ticker's daily bars, from the cache when it is fresh enough, otherwise from Yahoo.
+
+    With an explicit end (backtests) a cache within 3 business days of it is reused. Without one
+    (live/paper runs) the cache must already hold the last finished session, or it is re-downloaded,
+    so a daily run never trades on a stale close.
+    """
     cache_dir.mkdir(parents=True, exist_ok=True)
     path = cache_dir / f"{sym.replace('^', '_')}.csv"
-    want_end = pd.Timestamp(end) if end else pd.Timestamp.today().normalize()
     if path.exists():
         cached = _ns(pd.read_csv(path, index_col=0, parse_dates=True))
-        fresh = cached.index.max() >= want_end - pd.tseries.offsets.BDay(3)
+        if end:
+            fresh = cached.index.max() >= pd.Timestamp(end) - pd.tseries.offsets.BDay(3)
+        else:
+            fresh = cached.index.max() >= last_finished_session()
         if offline or fresh:
             return cached
     if offline:

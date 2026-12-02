@@ -363,6 +363,34 @@ def test_yahoo_chart_parsing_and_cache(tmp_path, monkeypatch):
     pd.testing.assert_frame_equal(again, df, check_freq=False)
 
 
+def test_last_finished_session():
+    from quantfund.data import last_finished_session as lfs
+
+    ny = lambda s: pd.Timestamp(s, tz="America/New_York")  # noqa: E731
+    assert lfs(ny("2026-12-01 16:40")) == pd.Timestamp("2026-12-01")  # Tue after the close
+    assert lfs(ny("2026-12-02 05:07")) == pd.Timestamp("2026-12-01")  # Wed before the open
+    assert lfs(ny("2026-12-02 12:00")) == pd.Timestamp("2026-12-01")  # Wed mid-session
+    assert lfs(ny("2026-12-05 05:07")) == pd.Timestamp("2026-12-04")  # Sat -> Fri
+    assert lfs(ny("2026-12-07 05:07")) == pd.Timestamp("2026-12-04")  # Mon before the open -> Fri
+
+
+def test_live_cache_refreshes_when_missing_last_session(tmp_path, monkeypatch):
+    """A live run (no end date) must re-download a cache that lacks the last finished session."""
+    from quantfund import data as qd
+
+    idx = pd.DatetimeIndex(["2026-11-27", "2026-11-30"], name="date")
+    old = pd.DataFrame({c: [1.0, 2.0] for c in ("open", "high", "low", "close", "adjclose", "volume")}, index=idx)
+    old.to_csv(tmp_path / "SPY.csv")
+    new = pd.concat([old, pd.DataFrame({c: [3.0] for c in old.columns}, index=pd.DatetimeIndex(["2026-12-01"]))])
+    calls = []
+    monkeypatch.setattr(qd, "_fetch_chart_api", lambda *a: calls.append(a) or new.copy())
+    monkeypatch.setattr(qd, "last_finished_session", lambda now=None: pd.Timestamp("2026-12-01"))
+    assert qd.fetch_yahoo("SPY", "2020-01-01", None, tmp_path).index.max() == pd.Timestamp("2026-12-01")
+    assert len(calls) == 1
+    qd.fetch_yahoo("SPY", "2020-01-01", None, tmp_path)  # now fresh: served from cache
+    assert len(calls) == 1
+
+
 def test_stock_panel_file_roundtrip(tmp_path):
     from quantfund.data import add_stock_panel, load_stock_panel
 
