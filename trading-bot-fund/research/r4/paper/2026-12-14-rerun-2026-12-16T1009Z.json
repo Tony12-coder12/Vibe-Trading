@@ -1,0 +1,65 @@
+{
+  "version": "F3",
+  "description": "Risk dial: F1 at 15% vol",
+  "as_of_stock_close": "2026-12-14",
+  "crypto_as_of_utc_day": "2026-12-15",
+  "run_at_utc": "2026-12-16T10:10:17.864166+00:00",
+  "dry_run": false,
+  "equity": 9695.28,
+  "cash": -3109.7,
+  "drawdown_from_high": -0.0375,
+  "kill_switch": false,
+  "kill_level": -0.259,
+  "targets": [
+    {
+      "symbol": "SPY",
+      "target_weight": 0.6889,
+      "alpaca_symbol": "SPY",
+      "last_price": 697.43,
+      "target_value": 6678.639,
+      "target_qty": 9.0
+    },
+    {
+      "symbol": "UUP",
+      "target_weight": 0.5806,
+      "alpaca_symbol": "UUP",
+      "last_price": 30.3,
+      "target_value": 5629.4828,
+      "target_qty": 185.0
+    },
+    {
+      "symbol": "VNQ",
+      "target_weight": 0.0624,
+      "alpaca_symbol": "VNQ",
+      "last_price": 94.82,
+      "target_value": 605.1459,
+      "target_qty": 6.0
+    }
+  ],
+  "positions_before": [
+    {
+      "symbol": "SPY",
+      "qty": 9.0,
+      "market_value": 6240.96
+    },
+    {
+      "symbol": "UUP",
+      "qty": 195.0,
+      "market_value": 5900.7
+    },
+    {
+      "symbol": "VNQ",
+      "qty": 7.0,
+      "market_value": 663.32
+    }
+  ],
+  "orders_planned": [],
+  "orders_sent": [],
+  "order_errors": [],
+  "sleeve_scales": {
+    "core": 0.875,
+    "trend": 2.449,
+    "rotation": 4.502,
+    "crypto": 2.015
+  }
+}
