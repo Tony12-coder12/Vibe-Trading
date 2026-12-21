@@ -391,6 +391,44 @@ def test_live_cache_refreshes_when_missing_last_session(tmp_path, monkeypatch):
     assert len(calls) == 1
 
 
+def _lagging_payload(instrument="ETF", rmt_offset=0, end_day="2026-12-15"):
+    """Canned chart response whose newest bar (Dec 15) has no close yet; the meta quote is final."""
+    bar = lambda d: int(pd.Timestamp(d + " 14:30").timestamp())  # noqa: E731 - 9:30 ET as UTC
+    end = int(pd.Timestamp(end_day + " 21:00").timestamp())  # 16:00 ET as UTC
+    return {"chart": {"result": [{
+        "meta": {"instrumentType": instrument, "gmtoffset": -18000, "regularMarketPrice": 688.57,
+                 "regularMarketTime": end + rmt_offset, "regularMarketDayHigh": 699.0, "regularMarketDayLow": 686.0,
+                 "currentTradingPeriod": {"regular": {"start": end - 23400, "end": end}}},
+        "timestamp": [bar("2026-12-11"), bar("2026-12-14"), bar("2026-12-15")],
+        "indicators": {
+            "quote": [{"open": [700.0, 707.5, 696.0], "high": [711.0, 711.6, None], "low": [699.0, 695.0, None],
+                       "close": [705.29, 697.43, None], "volume": [1, 2, None]}],
+            "adjclose": [{"adjclose": [705.29, 697.43, None]}],
+        },
+    }]}}
+
+
+def test_lagging_close_filled_from_final_quote(monkeypatch):
+    import io
+
+    from quantfund import data as qd
+
+    def run(payload):
+        monkeypatch.setattr(qd.urllib.request, "urlopen", lambda req, timeout=30: io.BytesIO(json.dumps(payload).encode()))
+        return qd._fetch_chart_api("SPY", "2026-12-01", "2026-12-15")
+
+    df = run(_lagging_payload())
+    assert df.index[-1] == pd.Timestamp("2026-12-15")
+    last = df.iloc[-1]
+    assert (last["close"], last["adjclose"], last["high"], last["low"], last["open"]) == (688.57, 688.57, 699.0, 686.0, 696.0)
+    assert df.loc["2026-12-14", "close"] == 697.43  # earlier bars untouched
+
+    # Not filled: crypto, a quote stamped before the session close, or a quote from another day.
+    for payload in (_lagging_payload(instrument="CRYPTOCURRENCY"), _lagging_payload(rmt_offset=-60),
+                    _lagging_payload(end_day="2026-12-16")):
+        assert run(payload).index[-1] == pd.Timestamp("2026-12-14")
+
+
 def test_stock_panel_file_roundtrip(tmp_path):
     from quantfund.data import add_stock_panel, load_stock_panel
 

@@ -65,8 +65,35 @@ def _fetch_chart_api(sym: str, start: str, end: str | None) -> pd.DataFrame:
          "adjclose": adj, "volume": q.get("volume")},
         index=idx, dtype="float64",
     )
+    df = fill_lagging_close(df, res.get("meta", {}), res["timestamp"][-1])
     df = df[~df.index.duplicated(keep="last")].dropna(subset=["close"])
     return drop_unfinished_bar(df)
+
+
+def fill_lagging_close(df: pd.DataFrame, meta: dict, last_ts: int) -> pd.DataFrame:
+    """Yahoo sometimes leaves the newest daily bar's close empty for many hours after the session ends,
+    while its quote metadata already carries the final regular-session price. Fill that one bar from the
+    metadata, but only when the quote is stamped at or after that same day's regular-session close.
+    Crypto (no session close) is never filled."""
+    if df.empty or not np.isnan(df["close"].iloc[-1]) or meta.get("instrumentType") == "CRYPTOCURRENCY":
+        return df
+    price, rmt = meta.get("regularMarketPrice"), meta.get("regularMarketTime")
+    end = ((meta.get("currentTradingPeriod") or {}).get("regular") or {}).get("end")
+    if not price or not rmt or not end:
+        return df
+    off = meta.get("gmtoffset", 0) or 0
+    day = lambda t: pd.Timestamp(int(t) + off, unit="s").normalize()  # noqa: E731 - exchange-local date
+    if not (day(last_ts) == day(rmt) == day(end) and rmt >= end):
+        return df
+    df = df.copy()
+    i = df.index[-1]
+    df.loc[i, "close"] = float(price)
+    if np.isnan(df.loc[i, "adjclose"]):
+        df.loc[i, "adjclose"] = float(price)  # newest bar: adjusted close equals the raw close
+    for col, key in (("high", "regularMarketDayHigh"), ("low", "regularMarketDayLow")):
+        if np.isnan(df.loc[i, col]) and meta.get(key):
+            df.loc[i, col] = float(meta[key])
+    return df
 
 
 def drop_unfinished_bar(df: pd.DataFrame) -> pd.DataFrame:
