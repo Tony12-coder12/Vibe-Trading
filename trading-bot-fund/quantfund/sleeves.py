@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 
 from . import config
+from .calendar import next_trading_day
 from .config import FundConfig
 from .data import PriceData
 
@@ -21,11 +22,11 @@ def simple_returns(close: pd.DataFrame) -> pd.DataFrame:
 
 
 def month_end_flags(index: pd.DatetimeIndex) -> np.ndarray:
-    """True on the last trading day of each month (the final row counts if the next weekday is a new month)."""
+    """True on the last trading day of each month (the final row counts if the next NYSE session is in a new month)."""
     s = index.to_series()
     flags = (s.shift(-1).dt.month != s.dt.month).to_numpy(copy=True)
     last = index[-1]
-    flags[-1] = (last + pd.offsets.BDay(1)).month != last.month
+    flags[-1] = next_trading_day(last).month != last.month  # NYSE holidays known (quantfund.calendar)
     return flags
 
 

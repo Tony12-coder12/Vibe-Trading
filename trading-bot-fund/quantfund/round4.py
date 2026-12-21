@@ -15,6 +15,7 @@ import pandas as pd
 
 from . import config, metrics
 from .backtest import simulate
+from .calendar import next_trading_day
 from .config import FundConfig
 from .data import PriceData, fetch_yahoo, load_yahoo
 from .exam import _clean, _json_default, _window_stats, benchmark, evaluate, file_hashes, sixty_forty
@@ -100,12 +101,13 @@ def add_crypto(data: PriceData, native: pd.DataFrame) -> PriceData:
 
 
 def week_end_flags(index: pd.DatetimeIndex) -> np.ndarray:
-    """True on the last trading day of each ISO week (the final row counts if the next weekday starts a new week)."""
+    """True on the last trading day of each ISO week (the final row counts if the next NYSE session starts a new week)."""
     iso = index.isocalendar()
     key = (iso["year"].astype("int64") * 100 + iso["week"].astype("int64")).to_numpy()
     flags = np.r_[key[1:] != key[:-1], True]
     last = index[-1]
-    flags[-1] = (last + pd.offsets.BDay(1)).isocalendar()[1] != last.isocalendar()[1]
+    nxt = next_trading_day(last)  # NYSE holidays known: Thursday before a Friday holiday ends its week
+    flags[-1] = nxt.isocalendar()[:2] != last.isocalendar()[:2]
     return flags
 
 

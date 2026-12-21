@@ -443,3 +443,53 @@ def test_stock_panel_file_roundtrip(tmp_path):
     assert merged.close.loc["2018-12-31", "S000"] == pytest.approx(syn.query("symbol == 'S000'")["close"].iloc[-1])
     w = momentum(merged, CFG, month_end_flags(merged.index))
     assert w.iloc[-1].sum() == pytest.approx(1.0)
+
+
+def test_nyse_calendar_and_period_ends():
+    from quantfund.calendar import is_trading_day, last_finished_session, next_trading_day
+    from quantfund.round4 import week_end_flags
+
+    assert not is_trading_day("2026-12-25") and not is_trading_day("2027-03-26") and is_trading_day("2027-12-31")
+    assert next_trading_day("2026-12-24") == pd.Timestamp("2026-12-28")
+    ny = lambda s: pd.Timestamp(s, tz="America/New_York")  # noqa: E731
+    assert last_finished_session(ny("2026-12-25 05:07")) == pd.Timestamp("2026-12-24")  # Christmas: Thursday
+    assert last_finished_session(ny("2027-01-01 05:07")) == pd.Timestamp("2026-12-31")
+    # newest row Thursday Dec 24 (Friday is Christmas): it ends the week but not the month
+    idx = pd.bdate_range("2026-12-14", "2026-12-24")
+    assert week_end_flags(idx)[-1] and not month_end_flags(idx)[-1]
+    idx = pd.bdate_range("2026-12-21", "2026-12-31")
+    assert month_end_flags(idx)[-1] and week_end_flags(idx)[-1]
+
+
+def test_crypto_unfinished_utc_day_is_dropped():
+    from quantfund.data import drop_unfinished_bar
+
+    df = pd.DataFrame({"close": [1.0, 2.0, 3.0]}, index=pd.to_datetime(["2026-12-01", "2026-12-02", "2026-12-03"]))
+    evening_ny = pd.Timestamp("2026-12-02 21:37", tz="America/New_York")  # 02:37 UTC on Dec 3
+    assert list(drop_unfinished_bar(df, crypto=True, now=evening_ny).index.day) == [1, 2]
+    # the old New York-date rule would have kept Dec 3's partial UTC day here
+    assert list(drop_unfinished_bar(df, crypto=False, now=evening_ny).index.day) == [1, 2, 3]
+
+
+def test_live_crypto_always_redownloads(tmp_path, monkeypatch):
+    from quantfund import data as qd
+
+    idx = pd.DatetimeIndex(["2026-12-01", "2026-12-02"], name="date")
+    old = pd.DataFrame({c: [1.0, 2.0] for c in ("open", "high", "low", "close", "adjclose", "volume")}, index=idx)
+    old.to_csv(tmp_path / "BTC-USD.csv")
+    calls = []
+    monkeypatch.setattr(qd, "_fetch_chart_api", lambda *a: calls.append(a) or old.copy())
+    qd.fetch_yahoo("BTC-USD", "2020-01-01", None, tmp_path)
+    assert len(calls) == 1  # fetched even though the cache looked current
+    monkeypatch.setattr(qd, "_fetch_chart_api", lambda *a: (_ for _ in ()).throw(OSError("down")))
+    monkeypatch.setattr(qd, "_fetch_yfinance", lambda *a: (_ for _ in ()).throw(OSError("down")))
+    assert qd.fetch_yahoo("BTC-USD", "2020-01-01", None, tmp_path).index.max() == pd.Timestamp("2026-12-02")
+
+
+def test_lagging_ticker_is_reported():
+    from quantfund.data import lagging_notes
+
+    cal = pd.bdate_range("2026-12-01", "2026-12-04")
+    raw = {"SPY": pd.DataFrame({"close": 1.0}, index=cal), "TLT": pd.DataFrame({"close": 1.0}, index=cal[:-1]),
+           "UUP": pd.DataFrame({"close": 1.0}, index=cal[:1] - pd.Timedelta(days=400))}  # long gone: not "lagging"
+    assert lagging_notes(raw, cal) == ["lagging TLT: last bar 2026-12-03, carried forward to 2026-12-04"]

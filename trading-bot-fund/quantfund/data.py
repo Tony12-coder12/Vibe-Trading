@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 
 from . import config
+from .calendar import last_finished_session as _nyse_last_finished_session
 
 YAHOO_CHART = (
     "https://query1.finance.yahoo.com/v8/finance/chart/{sym}"
@@ -67,7 +68,8 @@ def _fetch_chart_api(sym: str, start: str, end: str | None) -> pd.DataFrame:
     )
     df = fill_lagging_close(df, res.get("meta", {}), res["timestamp"][-1])
     df = df[~df.index.duplicated(keep="last")].dropna(subset=["close"])
-    return drop_unfinished_bar(df)
+    crypto = res.get("meta", {}).get("instrumentType") == "CRYPTOCURRENCY" or is_crypto(sym)
+    return drop_unfinished_bar(df, crypto=crypto)
 
 
 def fill_lagging_close(df: pd.DataFrame, meta: dict, last_ts: int) -> pd.DataFrame:
@@ -96,11 +98,25 @@ def fill_lagging_close(df: pd.DataFrame, meta: dict, last_ts: int) -> pd.DataFra
     return df
 
 
-def drop_unfinished_bar(df: pd.DataFrame) -> pd.DataFrame:
-    """Yahoo includes today's live bar during the session; only finished closes may feed signals."""
+def is_crypto(sym: str) -> bool:
+    """Yahoo crypto pairs (BTC-USD, ETH-USD) trade around the clock in UTC days."""
+    return sym.upper().endswith("-USD") and not sym.startswith("^")
+
+
+def drop_unfinished_bar(df: pd.DataFrame, crypto: bool = False, now: pd.Timestamp | None = None) -> pd.DataFrame:
+    """Only finished bars may feed signals or the cache.
+
+    Stocks: Yahoo includes today's live bar during the New York session.
+    Crypto: a bar is a UTC day, unfinished until midnight UTC (7-8 pm New York), so any bar dated today
+    or later in UTC is dropped. Checking the New York date instead kept the next UTC day's bar on
+    evenings, and a cache could later serve that partial close as final.
+    """
     if df.empty:
         return df
-    now = pd.Timestamp.now(tz="America/New_York")
+    if crypto:
+        now_utc = (now if now is not None else pd.Timestamp.now(tz="UTC")).tz_convert("UTC").tz_localize(None)
+        return df[df.index < now_utc.normalize()]
+    now = (now if now is not None else pd.Timestamp.now(tz="America/New_York")).tz_convert("America/New_York")
     if df.index[-1] == now.tz_localize(None).normalize() and now.hour * 60 + now.minute < 16 * 60 + 15:
         return df.iloc[:-1]
     return df
@@ -118,7 +134,7 @@ def _fetch_yfinance(sym: str, start: str, end: str | None) -> pd.DataFrame:
         {"open": h["Open"], "high": h["High"], "low": h["Low"], "close": h["Close"],
          "adjclose": adj, "volume": h.get("Volume")},
     ).astype("float64")
-    return drop_unfinished_bar(df)
+    return drop_unfinished_bar(df, crypto=is_crypto(sym))
 
 
 def _ns(df: pd.DataFrame) -> pd.DataFrame:
@@ -129,17 +145,8 @@ def _ns(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def last_finished_session(now: pd.Timestamp | None = None) -> pd.Timestamp:
-    """The most recent weekday whose US close (16:15 ET, matching drop_unfinished_bar) has passed.
-
-    Holidays are not known here; on a holiday the cache simply looks stale and is re-downloaded.
-    """
-    now = now if now is not None else pd.Timestamp.now(tz="America/New_York")
-    day = now.tz_localize(None).normalize() if now.tzinfo else now.normalize()
-    if now.hour * 60 + now.minute < 16 * 60 + 15:
-        day -= pd.Timedelta(days=1)
-    while day.weekday() >= 5:
-        day -= pd.Timedelta(days=1)
-    return day
+    """The latest NYSE session whose close (16:15 ET) has passed; holidays are skipped (quantfund.calendar)."""
+    return _nyse_last_finished_session(now)
 
 
 def fetch_yahoo(sym: str, start: str, end: str | None, cache_dir: Path, offline: bool = False) -> pd.DataFrame:
@@ -155,6 +162,8 @@ def fetch_yahoo(sym: str, start: str, end: str | None, cache_dir: Path, offline:
         cached = _ns(pd.read_csv(path, index_col=0, parse_dates=True))
         if end:
             fresh = cached.index.max() >= pd.Timestamp(end) - pd.tseries.offsets.BDay(3)
+        elif is_crypto(sym):
+            fresh = False  # live crypto: always re-download, so a cached partial UTC day can't pass as final
         else:
             fresh = cached.index.max() >= last_finished_session()
         if offline or fresh:
@@ -169,6 +178,9 @@ def fetch_yahoo(sym: str, start: str, end: str | None, cache_dir: Path, offline:
             return df
         except Exception as exc:  # noqa: BLE001 - try the next source
             errors.append(f"{fetch.__name__}: {exc}")
+    if path.exists() and not end:
+        # live run and Yahoo is down: fall back to the cache; the paper runner flags the stale date
+        return _ns(pd.read_csv(path, index_col=0, parse_dates=True))
     raise RuntimeError(f"could not download {sym}: " + " | ".join(errors))
 
 
@@ -226,8 +238,18 @@ def load_yahoo(
     calendar = calendar[(calendar >= pd.Timestamp(start)) & (calendar <= pd.Timestamp(end or calendar.max()))]
     tb = _tbill_series(raw, calendar, notes)
     prices = {k: v for k, v in raw.items() if k not in config.TBILL_TICKERS or k in tickers}
+    notes += lagging_notes(prices, calendar)
     f = _adjusted_frames(prices, calendar)
     return PriceData(f["close"], f["open"], f["high"], f["low"], tb, f["volume"], notes)
+
+
+def lagging_notes(raw: dict[str, pd.DataFrame], calendar: pd.DatetimeIndex) -> list[str]:
+    """Tickers whose newest bar is older than SPY's: their last close gets carried forward, so say so."""
+    if len(calendar) == 0:
+        return []
+    last = calendar[-1]
+    return [f"lagging {sym}: last bar {df.index.max().date()}, carried forward to {last.date()}"
+            for sym, df in raw.items() if len(df) and df.index.max() < last and df.index.max() > last - pd.Timedelta(days=30)]
 
 
 # ---------------------------------------------------------------- CSV folder
