@@ -1,0 +1,98 @@
+{
+  "version": "F3",
+  "description": "Risk dial: F1 at 15% vol",
+  "session": "2026-12-23",
+  "as_of_stock_close": "2026-12-23",
+  "crypto_as_of_utc_day": "2026-12-23",
+  "run_at_utc": "2026-12-24T10:09:42.031266+00:00",
+  "dry_run": false,
+  "equity": 9980.02,
+  "equity_at_run": 9995.41,
+  "cash": -3109.7,
+  "drawdown_from_high": -0.0092,
+  "kill_switch": false,
+  "kill_level": -0.259,
+  "stale_data": [],
+  "adjustments": [],
+  "data_warnings": [],
+  "targets": [
+    {
+      "symbol": "SPY",
+      "target_weight": 0.6538,
+      "alpaca_symbol": "SPY",
+      "last_price": 734.44,
+      "target_value": 6535.0103,
+      "target_qty": 8.0
+    },
+    {
+      "symbol": "UUP",
+      "target_weight": 0.4548,
+      "alpaca_symbol": "UUP",
+      "last_price": 29.75,
+      "target_value": 4545.9471,
+      "target_qty": 152.0
+    },
+    {
+      "symbol": "VNQ",
+      "target_weight": 0.0489,
+      "alpaca_symbol": "VNQ",
+      "last_price": 96.93,
+      "target_value": 488.6702,
+      "target_qty": 5.0
+    }
+  ],
+  "positions_before": [
+    {
+      "symbol": "SPY",
+      "qty": 9.0,
+      "market_value": 6625.35
+    },
+    {
+      "symbol": "UUP",
+      "qty": 195.0,
+      "market_value": 5801.25
+    },
+    {
+      "symbol": "VNQ",
+      "qty": 7.0,
+      "market_value": 678.51
+    }
+  ],
+  "orders_planned": [
+    {
+      "symbol": "UUP",
+      "ours": "UUP",
+      "crypto": false,
+      "side": "sell",
+      "qty": 43.0,
+      "price": 29.75,
+      "close_all": false,
+      "position_symbol": "UUP",
+      "target_weight": 0.4548,
+      "current_weight": 0.5804
+    }
+  ],
+  "orders_sent": [
+    {
+      "symbol": "UUP",
+      "ours": "UUP",
+      "crypto": false,
+      "side": "sell",
+      "qty": 43.0,
+      "price": 29.75,
+      "close_all": false,
+      "position_symbol": "UUP",
+      "target_weight": 0.4548,
+      "current_weight": 0.5804,
+      "id": "8a6918aa-034f-4d38-bd8f-33e8eeb99f7f",
+      "status": "pending_new"
+    }
+  ],
+  "order_errors": [],
+  "sleeve_scales": {
+    "core": 0.875,
+    "trend": 2.449,
+    "rotation": 4.502,
+    "crypto": 2.015
+  }
+}
