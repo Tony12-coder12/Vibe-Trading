@@ -1,0 +1,124 @@
+{
+  "version": "F3",
+  "description": "Risk dial: F1 at 15% vol",
+  "session": "2026-12-31",
+  "as_of_stock_close": "2026-12-31",
+  "crypto_as_of_utc_day": "2026-12-31",
+  "run_at_utc": "2027-01-01T10:09:58.181675+00:00",
+  "dry_run": false,
+  "equity": 9926.79,
+  "equity_at_run": 9926.79,
+  "cash": -1541.38,
+  "drawdown_from_high": -0.0145,
+  "kill_switch": false,
+  "kill_level": -0.259,
+  "stale_data": [],
+  "adjustments": [],
+  "data_warnings": [],
+  "targets": [
+    {
+      "symbol": "SPY",
+      "target_weight": 0.6065,
+      "alpaca_symbol": "SPY",
+      "last_price": 723.41,
+      "target_value": 6020.6982,
+      "target_qty": 8.0
+    },
+    {
+      "symbol": "UUP",
+      "target_weight": 0.3698,
+      "alpaca_symbol": "UUP",
+      "last_price": 30.12,
+      "target_value": 3671.1702,
+      "target_qty": 121.0
+    },
+    {
+      "symbol": "VNQ",
+      "target_weight": 0.1793,
+      "alpaca_symbol": "VNQ",
+      "last_price": 94.81,
+      "target_value": 1779.9215,
+      "target_qty": 18.0
+    }
+  ],
+  "positions_before": [
+    {
+      "symbol": "SPY",
+      "qty": 9.0,
+      "market_value": 6510.69
+    },
+    {
+      "symbol": "UUP",
+      "qty": 152.0,
+      "market_value": 4578.24
+    },
+    {
+      "symbol": "VNQ",
+      "qty": 4.0,
+      "market_value": 379.24
+    }
+  ],
+  "orders_planned": [
+    {
+      "symbol": "UUP",
+      "ours": "UUP",
+      "crypto": false,
+      "side": "sell",
+      "qty": 31.0,
+      "price": 30.12,
+      "close_all": false,
+      "position_symbol": "UUP",
+      "target_weight": 0.3698,
+      "current_weight": 0.4612
+    },
+    {
+      "symbol": "VNQ",
+      "ours": "VNQ",
+      "crypto": false,
+      "side": "buy",
+      "qty": 14.0,
+      "price": 94.81,
+      "close_all": false,
+      "position_symbol": "VNQ",
+      "target_weight": 0.1793,
+      "current_weight": 0.0382
+    }
+  ],
+  "orders_sent": [
+    {
+      "symbol": "UUP",
+      "ours": "UUP",
+      "crypto": false,
+      "side": "sell",
+      "qty": 31.0,
+      "price": 30.12,
+      "close_all": false,
+      "position_symbol": "UUP",
+      "target_weight": 0.3698,
+      "current_weight": 0.4612,
+      "id": "2f80eb66-bc5e-4c8f-a542-caa1632e7361",
+      "status": "accepted"
+    },
+    {
+      "symbol": "VNQ",
+      "ours": "VNQ",
+      "crypto": false,
+      "side": "buy",
+      "qty": 14.0,
+      "price": 94.81,
+      "close_all": false,
+      "position_symbol": "VNQ",
+      "target_weight": 0.1793,
+      "current_weight": 0.0382,
+      "id": "ce942378-b9c0-4bf1-8c2f-ae87b81c4781",
+      "status": "accepted"
+    }
+  ],
+  "order_errors": [],
+  "sleeve_scales": {
+    "core": 0.873,
+    "trend": 2.482,
+    "rotation": 4.524,
+    "crypto": 2.015
+  }
+}
